@@ -5,7 +5,7 @@
       <h1>世界时区转换</h1>
       <p class="subtitle">按当地日期和时间换算到一个或多个地区，自动处理夏令时。</p>
     </div>
-    <button class="icon-button" id="nowButton" type="button" title="填入当前北京时间" aria-label="填入当前北京时间">现在</button>
+    <button class="icon-button" id="nowButton" type="button" title="填入当前越南时间" aria-label="填入当前越南时间">现在</button>
   </section>
 
   <section class="workspace" aria-label="时区转换工具">
@@ -16,7 +16,7 @@
       </div>
       <div class="field">
         <label for="sourceTime">当地日期和时间</label>
-        <input id="sourceTime" type="text" inputmode="numeric" autocomplete="off" required placeholder="例如：2026-08-17 14:30">
+        <input id="sourceTime" type="text" inputmode="numeric" autocomplete="off" required placeholder="例如：2026/08/18 11:31 或 2026/08/18 11:31-12:31">
       </div>
       <button class="convert-button" type="submit">转换时间</button>
     </form>
@@ -111,10 +111,11 @@
   const validation = document.getElementById("validation");
 
   zones.forEach(([id, label], index) => {
-    sourceZone.add(new Option(label, id, index === 0, index === 0));
+    const isVietnam = id === "Asia/Ho_Chi_Minh";
+    sourceZone.add(new Option(label, id, isVietnam, isVietnam));
     const option = document.createElement("label");
     option.className = "zone-option";
-    option.innerHTML = `<input type="checkbox" value="${id}" ${[1, 3, 4].includes(index) ? "checked" : ""}><span>${label}</span>`;
+    option.innerHTML = `<input type="checkbox" value="${id}" ${[0, 1].includes(index) ? "checked" : ""}><span>${label}</span>`;
     targetZones.append(option);
   });
 
@@ -130,13 +131,23 @@
       .replace(/日/g, " ")
       .replace(/[T，,]/g, " ")
       .replace(/\s+/g, " ");
-    const match = normalized.match(/^(\d{4})-(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{2})(?::\d{2})?$/);
+    const match = normalized.match(/^(\d{4})-(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{2})(?::\d{2})?(?:\s*-\s*(\d{1,2}):(\d{2})(?::\d{2})?)?$/);
     if (!match) return null;
-    const [, year, month, day, hour, minute] = match.map(Number);
-    if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59) return null;
+    const [, yearText, monthText, dayText, hourText, minuteText, endHourText, endMinuteText] = match;
+    const [year, month, day, hour, minute] = [yearText, monthText, dayText, hourText, minuteText].map(Number);
+    const endHour = endHourText === undefined ? null : Number(endHourText);
+    const endMinute = endMinuteText === undefined ? null : Number(endMinuteText);
+    if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || (endHour !== null && (endHour > 23 || endMinute > 59))) return null;
     const check = new Date(Date.UTC(year, month - 1, day));
     if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) return null;
-    return { year, month, day, hour, minute };
+    const start = { year, month, day, hour, minute };
+    if (endHour === null) return { start, end: null };
+    const endDate = new Date(Date.UTC(year, month - 1, day, endHour, endMinute));
+    if (endHour * 60 + endMinute < hour * 60 + minute) endDate.setUTCDate(endDate.getUTCDate() + 1);
+    return {
+      start,
+      end: { year: endDate.getUTCFullYear(), month: endDate.getUTCMonth() + 1, day: endDate.getUTCDate(), hour: endHour, minute: endMinute }
+    };
   }
 
   function inputToInstant(dateTime, zone) {
@@ -155,6 +166,16 @@
 
   function format(date, zone, options) { return new Intl.DateTimeFormat("zh-CN", { timeZone: zone, ...options }).format(date); }
   function zoneLabel(id) { return zones.find(zone => zone[0] === id)[1]; }
+  function formatRange(start, end, zone) {
+    const dateOptions = { year: "numeric", month: "2-digit", day: "2-digit" };
+    const timeOptions = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
+    const startDate = format(start, zone, dateOptions);
+    const startTime = format(start, zone, timeOptions);
+    if (!end) return `${startDate} ${startTime}`;
+    const endDate = format(end, zone, dateOptions);
+    const endTime = format(end, zone, timeOptions);
+    return startDate === endDate ? `${startDate} ${startTime}-${endTime}` : `${startDate} ${startTime}-${endDate} ${endTime}`;
+  }
 
   function convert() {
     validation.textContent = "";
@@ -162,21 +183,22 @@
     if (!sourceTime.value.trim()) { validation.textContent = "请输入或粘贴日期和时间。"; return; }
     if (!selected.length) { validation.textContent = "请至少选择一个输出地区。"; return; }
     const dateTime = parseDateTime(sourceTime.value);
-    if (!dateTime) { validation.textContent = "日期格式不正确。请使用 2026-08-17 14:30、2026/08/17 14:30 或 2026年8月17日 14:30。"; return; }
-    const instant = inputToInstant(dateTime, sourceZone.value);
-    if (!instant) { validation.textContent = "该地区此日期时间因夏令时切换而不存在，请选择其他时间。"; return; }
-    sourceSummary.textContent = `${zoneLabel(sourceZone.value)}：${format(instant, sourceZone.value, { year: "numeric", month: "long", day: "numeric", weekday: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}`;
+    if (!dateTime) { validation.textContent = "日期格式不正确。请使用 2026-08-17 14:30 或 2026/08/18 11:31-12:31。"; return; }
+    const instant = inputToInstant(dateTime.start, sourceZone.value);
+    const endInstant = dateTime.end && inputToInstant(dateTime.end, sourceZone.value);
+    if (!instant || (dateTime.end && !endInstant)) { validation.textContent = "该地区此日期时间因夏令时切换而不存在，请选择其他时间。"; return; }
+    sourceSummary.textContent = `${zoneLabel(sourceZone.value)}：${formatRange(instant, endInstant, sourceZone.value)}`;
     results.replaceChildren(...selected.map(zone => {
       const card = document.createElement("article"); card.className = "result";
       const offset = format(instant, zone, { timeZoneName: "shortOffset" }).match(/GMT[+-]\d+(?::\d+)?|GMT/)?.[0] || "";
-      card.innerHTML = `<div class="result-name">${zoneLabel(zone)}</div><div class="result-time">${format(instant, zone, { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</div><div class="result-detail">${format(instant, zone, { weekday: "long" })} · ${offset}</div>`;
+      card.innerHTML = `<div class="result-name">${zoneLabel(zone)}</div><div class="result-time">${formatRange(instant, endInstant, zone)}</div><div class="result-detail">${format(instant, zone, { weekday: "long" })} · ${offset}</div>`;
       return card;
     }));
   }
 
   function setNow() {
-    const now = new Date(); const p = partsAt(now, "Asia/Shanghai");
-    sourceZone.value = "Asia/Shanghai";
+    const now = new Date(); const p = partsAt(now, "Asia/Ho_Chi_Minh");
+    sourceZone.value = "Asia/Ho_Chi_Minh";
     sourceTime.value = `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")} ${String(p.hour).padStart(2, "0")}:${String(p.minute).padStart(2, "0")}`;
     convert();
   }
