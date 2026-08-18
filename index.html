@@ -15,8 +15,9 @@
         <select id="sourceZone"></select>
       </div>
       <div class="field">
-        <label for="sourceTime">当地日期和时间</label>
-        <input id="sourceTime" type="text" inputmode="numeric" autocomplete="off" required placeholder="例如：2026/08/18 11:31 或 2026/08/18 11:31-12:31">
+        <label for="sourceTime">日期和时间（月日+时分）</label>
+        <input id="sourceTime" type="text" inputmode="numeric" autocomplete="off" required placeholder="例如：08/18 11:31 或 08/18 11:31-12:31">
+        <p class="input-hint">支持输入格式：08/18 11:31；08/18 11:31-12:31</p>
       </div>
       <button class="convert-button" type="submit">转换时间</button>
     </form>
@@ -56,11 +57,12 @@
   .icon-button, .copy-button { padding: 9px 14px; border: 1px solid #b6c3cb; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; font: inherit; }
   .icon-button:hover, .copy-button:hover { background: #dfe8eb; }
   .workspace { display: grid; gap: 28px; }
-  .converter-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 16px; align-items: end; padding: 22px; background: #ffffff; border: 1px solid #d6e0e5; border-radius: 8px; }
+  .converter-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 16px; align-items: start; padding: 22px; background: #ffffff; border: 1px solid #d6e0e5; border-radius: 8px; }
   .field { display: grid; gap: 8px; }
-  label { font-size: 14px; font-weight: 700; }
+  .input-hint { margin: -2px 0 0; color: #5e6b75; font-size: 12px; line-height: 1.45; }
+  label { font-size: 14px; font-weight: 700; line-height: 20px; }
   select, input { width: 100%; min-height: 42px; padding: 8px 10px; border: 1px solid #9eafb9; border-radius: 5px; background: #fff; color: #16212b; font: inherit; }
-  .convert-button { min-height: 42px; padding: 9px 18px; border: 1px solid #17696a; border-radius: 5px; background: #17696a; color: #fff; cursor: pointer; font: inherit; font-weight: 700; }
+  .convert-button { min-height: 42px; margin-top: 28px; padding: 9px 18px; border: 1px solid #17696a; border-radius: 5px; background: #17696a; color: #fff; cursor: pointer; font: inherit; font-weight: 700; }
   .convert-button:hover { background: #0f595a; }
   .target-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
   .zone-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
@@ -79,7 +81,7 @@
   .result-detail { margin-top: 8px; color: #5e6b75; font-size: 13px; }
   @media (prefers-color-scheme: dark) {
     body { background: #172027; color: #edf4f5; }
-    .subtitle, .target-heading p, .result-detail { color: #bdcbd0; }
+    .subtitle, .target-heading p, .result-detail, .input-hint { color: #bdcbd0; }
     .converter-form, .zone-option, .result { background: #202b33; border-color: #44545d; }
     select, input { background: #172027; color: #edf4f5; border-color: #657780; }
     .zone-option:has(input:checked) { background: #1e4141; border-color: #67b4b3; }
@@ -91,7 +93,7 @@
     .app-shell { width: min(100% - 24px, 920px); margin: 24px auto; }
     .title-row, .target-heading { align-items: flex-start; flex-direction: column; gap: 10px; }
     .converter-form, .zone-grid, .results { grid-template-columns: 1fr; }
-    .convert-button { width: 100%; }
+    .convert-button { width: 100%; margin-top: 0; }
   }
 </style>
 
@@ -125,28 +127,42 @@
   }
 
   function parseDateTime(value) {
-    const normalized = value.trim()
-      .replace(/[年./]/g, "-")
-      .replace(/月/g, "-")
-      .replace(/日/g, " ")
-      .replace(/[T，,]/g, " ")
-      .replace(/\s+/g, " ");
-    const match = normalized.match(/^(\d{4})-(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{2})(?::\d{2})?(?:\s*-\s*(\d{1,2}):(\d{2})(?::\d{2})?)?$/);
-    if (!match) return null;
-    const [, yearText, monthText, dayText, hourText, minuteText, endHourText, endMinuteText] = match;
-    const [year, month, day, hour, minute] = [yearText, monthText, dayText, hourText, minuteText].map(Number);
-    const endHour = endHourText === undefined ? null : Number(endHourText);
-    const endMinute = endMinuteText === undefined ? null : Number(endMinuteText);
-    if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || (endHour !== null && (endHour > 23 || endMinute > 59))) return null;
+    const raw = value.trim();
+    if (/^\d{4}\s*(?:[./-]|年)/.test(raw)) return { error: "无需输入年份，请使用 月/日 时:分，例如 08/18 11:31。" };
+    const normalized = raw.replace(/月/g, "/").replace(/日/g, " ").replace(/[T，,]/g, " ").replace(/\s+/g, " ");
+    const dateMatch = normalized.match(/^(\d{1,2})[/-](\d{1,2})(?:\s+(.+))?$/);
+    if (!dateMatch) return { error: "缺少或无法识别月日。请使用 月/日，例如 08/18。" };
+    const [, monthText, dayText, timeText] = dateMatch;
+    const [month, day] = [monthText, dayText].map(Number);
+    if (month < 1 || month > 12) return { error: "月份应在 01 到 12 之间。" };
+    if (day < 1 || day > 31) return { error: "日期应在 01 到 31 之间。" };
+    if (!timeText) return { error: "缺少时间，请在月日后输入 HH:mm，例如 08/18 11:31。" };
+    const times = timeText.split(/\s*[-—~～]\s*/);
+    if (times.length > 2) return { error: "时间段只能包含一个连接符，例如 11:31-12:31。" };
+    if (times.length === 2 && !times[1]) return { error: "缺少结束时间，请补充为 HH:mm。" };
+    const parseTime = (text, label) => {
+      const match = text.match(/^(\d{1,2}):(\d{2})$/);
+      if (!match) return { error: `${label}应为 HH:mm 格式，例如 11:31。` };
+      const [, hourText, minuteText] = match;
+      const [hour, minute] = [hourText, minuteText].map(Number);
+      if (hour > 23) return { error: `${label}的小时应在 00 到 23 之间。` };
+      if (minute > 59) return { error: `${label}的分钟应在 00 到 59 之间。` };
+      return { hour, minute };
+    };
+    const startTime = parseTime(times[0], "开始时间");
+    if (startTime.error) return startTime;
+    const endTime = times.length === 2 ? parseTime(times[1], "结束时间") : null;
+    if (endTime?.error) return endTime;
+    const year = partsAt(new Date(), sourceZone.value).year;
     const check = new Date(Date.UTC(year, month - 1, day));
-    if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) return null;
-    const start = { year, month, day, hour, minute };
-    if (endHour === null) return { start, end: null };
-    const endDate = new Date(Date.UTC(year, month - 1, day, endHour, endMinute));
-    if (endHour * 60 + endMinute < hour * 60 + minute) endDate.setUTCDate(endDate.getUTCDate() + 1);
+    if (check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) return { error: `${monthText}/${dayText} 不是有效日期。` };
+    const start = { year, month, day, ...startTime };
+    if (!endTime) return { start, end: null };
+    const endDate = new Date(Date.UTC(year, month - 1, day, endTime.hour, endTime.minute));
+    if (endTime.hour * 60 + endTime.minute < startTime.hour * 60 + startTime.minute) endDate.setUTCDate(endDate.getUTCDate() + 1);
     return {
       start,
-      end: { year: endDate.getUTCFullYear(), month: endDate.getUTCMonth() + 1, day: endDate.getUTCDate(), hour: endHour, minute: endMinute }
+      end: { year: endDate.getUTCFullYear(), month: endDate.getUTCMonth() + 1, day: endDate.getUTCDate(), ...endTime }
     };
   }
 
@@ -167,14 +183,14 @@
   function format(date, zone, options) { return new Intl.DateTimeFormat("zh-CN", { timeZone: zone, ...options }).format(date); }
   function zoneLabel(id) { return zones.find(zone => zone[0] === id)[1]; }
   function formatRange(start, end, zone) {
-    const dateOptions = { year: "numeric", month: "2-digit", day: "2-digit" };
-    const timeOptions = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
-    const startDate = format(start, zone, dateOptions);
-    const startTime = format(start, zone, timeOptions);
-    if (!end) return `${startDate} ${startTime}`;
-    const endDate = format(end, zone, dateOptions);
-    const endTime = format(end, zone, timeOptions);
-    return startDate === endDate ? `${startDate} ${startTime}-${endTime}` : `${startDate} ${startTime}-${endDate} ${endTime}`;
+    const dateTime = date => {
+      const parts = partsAt(date, zone);
+      return `${String(parts.month).padStart(2, "0")}/${String(parts.day).padStart(2, "0")} ${String(parts.hour).padStart(2, "0")}:${String(parts.minute).padStart(2, "0")}`;
+    };
+    const startDateTime = dateTime(start);
+    if (!end) return startDateTime;
+    const endDateTime = dateTime(end);
+    return startDateTime.slice(0, 5) === endDateTime.slice(0, 5) ? `${startDateTime}-${endDateTime.slice(6)}` : `${startDateTime}-${endDateTime}`;
   }
 
   function convert() {
@@ -183,15 +199,14 @@
     if (!sourceTime.value.trim()) { validation.textContent = "请输入或粘贴日期和时间。"; return; }
     if (!selected.length) { validation.textContent = "请至少选择一个输出地区。"; return; }
     const dateTime = parseDateTime(sourceTime.value);
-    if (!dateTime) { validation.textContent = "日期格式不正确。请使用 2026-08-17 14:30 或 2026/08/18 11:31-12:31。"; return; }
+    if (dateTime.error) { validation.textContent = `日期格式不正确：${dateTime.error}`; return; }
     const instant = inputToInstant(dateTime.start, sourceZone.value);
     const endInstant = dateTime.end && inputToInstant(dateTime.end, sourceZone.value);
     if (!instant || (dateTime.end && !endInstant)) { validation.textContent = "该地区此日期时间因夏令时切换而不存在，请选择其他时间。"; return; }
     sourceSummary.textContent = `${zoneLabel(sourceZone.value)}：${formatRange(instant, endInstant, sourceZone.value)}`;
     results.replaceChildren(...selected.map(zone => {
       const card = document.createElement("article"); card.className = "result";
-      const offset = format(instant, zone, { timeZoneName: "shortOffset" }).match(/GMT[+-]\d+(?::\d+)?|GMT/)?.[0] || "";
-      card.innerHTML = `<div class="result-name">${zoneLabel(zone)}</div><div class="result-time">${formatRange(instant, endInstant, zone)}</div><div class="result-detail">${format(instant, zone, { weekday: "long" })} · ${offset}</div>`;
+      card.innerHTML = `<div class="result-name">${zoneLabel(zone)}</div><div class="result-time">${formatRange(instant, endInstant, zone)}</div>`;
       return card;
     }));
   }
@@ -199,7 +214,7 @@
   function setNow() {
     const now = new Date(); const p = partsAt(now, "Asia/Ho_Chi_Minh");
     sourceZone.value = "Asia/Ho_Chi_Minh";
-    sourceTime.value = `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")} ${String(p.hour).padStart(2, "0")}:${String(p.minute).padStart(2, "0")}`;
+    sourceTime.value = `${String(p.month).padStart(2, "0")}/${String(p.day).padStart(2, "0")} ${String(p.hour).padStart(2, "0")}:${String(p.minute).padStart(2, "0")}`;
     convert();
   }
 
