@@ -117,11 +117,16 @@
 <script>
   const zones = [
     ["Asia/Shanghai", "中国 - 北京"], ["America/Los_Angeles", "美国西部 - 洛杉矶"],
-    ["America/New_York", "美国东部 - 纽约"], ["Asia/Singapore", "新加坡 - 新加坡"],
+    ["America/New_York", "美国东部 - 纽约"], ["America/Chicago", "美国中部 - 芝加哥"],
+    ["Asia/Singapore", "新加坡 - 新加坡"],
     ["Asia/Ho_Chi_Minh", "越南 - 胡志明市"],
     ["Europe/London", "英国 - 伦敦"], ["Europe/Paris", "法国 - 巴黎"],
     ["Australia/Sydney", "澳大利亚 - 悉尼"]
   ];
+  const outputZones = [
+    "Asia/Shanghai", "America/Los_Angeles", "America/New_York", "Asia/Ho_Chi_Minh",
+    "Asia/Singapore", "America/Chicago", "Europe/London", "Europe/Paris", "Australia/Sydney"
+  ].map(id => zones.find(zone => zone[0] === id));
   const sourceZone = document.getElementById("sourceZone");
   const sourceTime = document.getElementById("sourceTime");
   const inputHint = document.getElementById("inputHint");
@@ -130,12 +135,15 @@
   const sourceSummary = document.getElementById("sourceSummary");
   const validation = document.getElementById("validation");
 
-  zones.forEach(([id, label], index) => {
-    const isVietnam = id === "Asia/Ho_Chi_Minh";
-    sourceZone.add(new Option(label, id, isVietnam, isVietnam));
+  zones.forEach(([id, label]) => {
+    const isWestCoast = id === "America/Los_Angeles";
+    sourceZone.add(new Option(label, id, isWestCoast, isWestCoast));
+  });
+
+  outputZones.forEach(([id, label]) => {
     const option = document.createElement("label");
     option.className = "zone-option";
-    option.innerHTML = `<input type="checkbox" value="${id}" ${[0, 1].includes(index) ? "checked" : ""}><span>${label}</span>`;
+    option.innerHTML = `<input type="checkbox" value="${id}" ${["Asia/Shanghai", "America/Chicago"].includes(id) ? "checked" : ""}><span>${label}</span>`;
     targetZones.append(option);
   });
 
@@ -259,8 +267,7 @@
   }
 
   function setNow() {
-    const now = new Date(); const p = partsAt(now, "Asia/Ho_Chi_Minh");
-    sourceZone.value = "Asia/Ho_Chi_Minh";
+    const now = new Date(); const p = partsAt(now, sourceZone.value);
     const weekday = ["日", "一", "二", "三", "四", "五", "六"][new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay()];
     const date = `${String(p.month).padStart(2, "0")}/${String(p.day).padStart(2, "0")}`;
     const time = `${String(p.hour).padStart(2, "0")}:${String(p.minute).padStart(2, "0")}`;
