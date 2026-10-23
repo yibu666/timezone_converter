@@ -125,8 +125,8 @@
   ];
   const outputZones = [
     "Asia/Shanghai", "America/Los_Angeles", "America/New_York", "Asia/Ho_Chi_Minh",
-    "Asia/Singapore", "America/Chicago", "Europe/London", "Europe/Paris", "Australia/Sydney"
-  ].map(id => zones.find(zone => zone[0] === id));
+    "Asia/Singapore", "Asia/Kuala_Lumpur", "America/Chicago", "Europe/London", "Europe/Paris", "Australia/Sydney"
+  ].map(id => id === "Asia/Kuala_Lumpur" ? [id, "马来西亚 - 吉隆坡"] : zones.find(zone => zone[0] === id));
   const sourceZone = document.getElementById("sourceZone");
   const sourceTime = document.getElementById("sourceTime");
   const inputHint = document.getElementById("inputHint");
@@ -230,7 +230,7 @@
   }
 
   function format(date, zone, options) { return new Intl.DateTimeFormat("zh-CN", { timeZone: zone, ...options }).format(date); }
-  function zoneLabel(id) { return zones.find(zone => zone[0] === id)[1]; }
+  function zoneLabel(id) { return [...zones, ...outputZones].find(zone => zone[0] === id)[1]; }
   function formatRange(start, end, zone) {
     const dateTime = date => {
       const parts = partsAt(date, zone);
