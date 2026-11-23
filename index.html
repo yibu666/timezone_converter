@@ -120,7 +120,6 @@
     ["America/New_York", "美国东部 - 纽约"], ["America/Chicago", "美国中部 - 芝加哥"],
     ["Asia/Singapore", "新加坡 - 新加坡"],
     ["Asia/Ho_Chi_Minh", "越南 - 胡志明市"],
-    ["Europe/London", "英国 - 伦敦"], ["Europe/Paris", "法国 - 巴黎"],
     ["Australia/Sydney", "澳大利亚 - 悉尼"]
   ];
   const outputZones = [
@@ -138,7 +137,7 @@
   const sourceSummary = document.getElementById("sourceSummary");
   const validation = document.getElementById("validation");
 
-  zones.forEach(([id, label]) => {
+  outputZones.forEach(([id, label]) => {
     const isWestCoast = id === "America/Los_Angeles";
     sourceZone.add(new Option(label, id, isWestCoast, isWestCoast));
   });
