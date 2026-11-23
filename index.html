@@ -125,8 +125,11 @@
   ];
   const outputZones = [
     "Asia/Shanghai", "America/Los_Angeles", "America/New_York", "Asia/Ho_Chi_Minh",
-    "Asia/Singapore", "Asia/Kuala_Lumpur", "America/Chicago", "Europe/London", "Europe/Paris", "Australia/Sydney"
-  ].map(id => id === "Asia/Kuala_Lumpur" ? [id, "马来西亚 - 吉隆坡"] : zones.find(zone => zone[0] === id));
+    "Asia/Singapore", "Asia/Kuala_Lumpur", "America/Chicago", "Asia/Bangkok", "Australia/Sydney"
+  ].map(id => ({
+    "Asia/Bangkok": [id, "泰国 - 曼谷"],
+    "Asia/Kuala_Lumpur": [id, "马来西亚 - 吉隆坡"]
+  })[id] || zones.find(zone => zone[0] === id));
   const sourceZone = document.getElementById("sourceZone");
   const sourceTime = document.getElementById("sourceTime");
   const inputHint = document.getElementById("inputHint");
